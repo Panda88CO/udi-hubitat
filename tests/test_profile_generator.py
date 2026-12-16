@@ -179,6 +179,45 @@ class TestWireShape(unittest.TestCase):
         self.assertEqual(setcool['parameters'][0]['editor'], 'TSTATTEMP')
         self.assertEqual(setcool['parameters'][0]['init'], 'CLISPC')
 
+    def test_uom25_ranges_have_complete_names_and_no_float_step(self):
+        for ed in self.profile['editors']:
+            for r in ed['ranges']:
+                if 'step' in r:
+                    self.assertNotIsInstance(r['step'], float, f"{ed['id']} has float step {r['step']}")
+                if r['uom'] == '25':
+                    self.assertIn('names', r, f"{ed['id']} uom 25 range missing names")
+                    subset_vals = set()
+                    for part in r.get('subset', '').split(','):
+                        if '-' in part:
+                            lo, hi = part.split('-')
+                            subset_vals.update(str(v) for v in range(int(lo), int(hi) + 1))
+                        elif part:
+                            subset_vals.add(part)
+                    self.assertTrue(
+                        subset_vals.issubset(set(r['names'].keys())),
+                        f"{ed['id']} missing names for {subset_vals - set(r['names'].keys())}"
+                    )
+
+    def test_nodedefs_have_icons_and_clean_commands(self):
+        for nd in self.profile['nodedefs']:
+            self.assertIsInstance(nd.get('icon'), str)
+            self.assertTrue(nd['icon'], f"{nd['id']} missing icon")
+            for a in nd['cmds']['accepts']:
+                self.assertNotIn('native', a, f"{nd['id']}.{a['id']} must not include native")
+                for param in a.get('parameters', []):
+                    self.assertNotIn('optional', param, f"{nd['id']}.{a['id']} must not include optional")
+                    self.assertTrue(param.get('name'), f"{nd['id']}.{a['id']} parameter missing name")
+
+    def test_thermostat_editors_match_event_mappings(self):
+        tstat = next(n for n in self.profile['nodedefs'] if n['id'] == 'THERMOSTAT')
+        clifs = next(p for p in tstat['properties'] if p['id'] == 'CLIFS')
+        self.assertEqual(clifs['editor'], 'CLIFS')
+        cliflrs = next(p for p in tstat['properties'] if p['id'] == 'CLIFRS')
+        self.assertEqual(cliflrs['editor'], 'CLIFRS')
+        climd_names = self.editors['CLIMD']['ranges'][0]['names']
+        self.assertEqual(climd_names['1'], 'Heat')
+        self.assertEqual(climd_names['2'], 'Cool')
+
 
 if __name__ == '__main__':
     unittest.main()

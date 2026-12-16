@@ -69,7 +69,7 @@ except ImportError:
     udi_interface = _MockUdi
     Custom = _MockCustom
 
-version = '0.2.0'
+version = '0.2.1'
 
 
 class Controller(udi_interface.Node):
@@ -111,6 +111,8 @@ class Controller(udi_interface.Node):
             self.poly.subscribe(self.poly.CUSTOMPARAMS, self.customParamsHandler)
             self.poly.subscribe(self.poly.CONFIGDONE, self.configDoneHandler)
             self.poly.subscribe(self.poly.ADDNODEDONE, self.node_queue)
+            if hasattr(self.poly, 'UPDATEPROFILEDONE'):
+                self.poly.subscribe(self.poly.UPDATEPROFILEDONE, self.updateProfileDoneHandler)
 
         if hasattr(self.poly, 'addNode'):
             self.poly.addNode(self)
@@ -168,6 +170,31 @@ class Controller(udi_interface.Node):
         if hasattr(self.poly, 'Notices') and hasattr(self.poly.Notices, 'clear'):
             self.poly.Notices.clear()
         self.configDone = True
+
+    def _set_profile_notice(self, message=None):
+        """Sets or clears the 'profile' UI notice when supported by self.poly.Notices."""
+        notices = getattr(self.poly, 'Notices', None)
+        if notices is None:
+            return
+        try:
+            if message:
+                notices['profile'] = message
+            elif hasattr(notices, 'delete'):
+                notices.delete('profile')
+            elif isinstance(notices, dict):
+                notices.pop('profile', None)
+        except Exception:
+            pass
+
+    def updateProfileDoneHandler(self, data):
+        """Logs PG3x updateprofile confirmation or failure and updates UI notices."""
+        if isinstance(data, dict) and data.get('success') is False:
+            err_msg = data.get('error') or data.get('message') or 'Unknown error'
+            logging.error(f'Dynamic JSON profile update failed: {err_msg} ({data})')
+            self._set_profile_notice(f'Dynamic profile update failed: {err_msg}')
+        else:
+            logging.info('Dynamic JSON profile update confirmed by Polyglot.')
+            self._set_profile_notice(None)
 
     def query(self):
         for node_id in self.nodes:
@@ -248,11 +275,22 @@ class Controller(udi_interface.Node):
         # 1. Synthesize and push Dynamic JSON Profile
         profile_data = profile_generator.generate_profile(data, self.temp_unit)
         if hasattr(self.poly, 'updateJsonProfile'):
+            # Avoid waiting on the Command thread because udi_interface processes
+            # UPDATEPROFILEDONE on that same thread and waitResponse=True would deadlock.
+            wait_response = threading.current_thread().name != 'Command'
             try:
-                self.poly.updateJsonProfile(profile_data)
-                logging.info('Successfully sent dynamic JSON profile to Polyglot.')
+                try:
+                    self.poly.updateJsonProfile(profile_data, options={'waitResponse': wait_response})
+                except TypeError:
+                    self.poly.updateJsonProfile(profile_data)
+                if wait_response:
+                    logging.info('Dynamic JSON profile updated successfully via Polyglot.')
+                    self._set_profile_notice(None)
+                else:
+                    logging.info('Sent dynamic JSON profile to Polyglot; awaiting confirmation.')
             except Exception as e:
                 logging.error(f'Failed to send updateJsonProfile: {e}')
+                self._set_profile_notice(f'Dynamic profile update failed: {e}')
         elif hasattr(self.poly, 'updateProfile'):
             self.poly.updateProfile()
 

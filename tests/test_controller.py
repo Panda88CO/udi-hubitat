@@ -91,8 +91,9 @@ class TestController(unittest.TestCase):
             self.ctrl.maker_uri = 'http://192.168.1.100/apps/api/10/devices/all?access_token=token'
             self.ctrl.discover()
 
-            # Check that dynamic profile was sent
+            # Check that dynamic profile was sent with waitResponse=True outside Command thread
             self.assertTrue(self.poly.profile_updated)
+            self.assertEqual(self.poly.last_json_profile_options, {'waitResponse': True})
             self.assertIn('THERMOSTAT', [n['id'] for n in self.poly.last_json_profile['nodedefs']])
 
             # Check that Ecobee Thermostat (id=4) and Ecobee Sensor (id=7) were added
@@ -103,6 +104,14 @@ class TestController(unittest.TestCase):
             self.assertEqual(self.poly.nodes['7'].id, 'ND_MOT_TMP')
         finally:
             udi_module.requests = orig_requests
+
+    def test_update_profile_done_handler_sets_and_clears_notice(self):
+        self.ctrl.updateProfileDoneHandler({'requestId': 'abc', 'success': False, 'error': 'Failed updating profile'})
+        self.assertIn('profile', self.poly.Notices)
+        self.assertIn('Failed updating profile', self.poly.Notices['profile'])
+
+        self.ctrl.updateProfileDoneHandler({'requestId': 'abc', 'success': True})
+        self.assertNotIn('profile', self.poly.Notices)
 
     def test_discover_deletes_nodes_in_db_not_assigned(self):
         self.ctrl.maker_uri = 'http://hub/all?token=x'

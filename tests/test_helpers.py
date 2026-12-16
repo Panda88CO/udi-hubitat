@@ -20,6 +20,7 @@ class MockPolyglot:
     CUSTOMPARAMS = 'customparams'
     CONFIGDONE = 'configdone'
     ADDNODEDONE = 'addnodedone'
+    UPDATEPROFILEDONE = 'updateprofiledone'
 
     def __init__(self):
         self.subscriptions = {}
@@ -46,9 +47,10 @@ class MockPolyglot:
         self.profile_updated = True
         return True
 
-    def updateJsonProfile(self, profile_data=None):
+    def updateJsonProfile(self, profile_data=None, options=None):
         self.profile_updated = True
         self.last_json_profile = profile_data
+        self.last_json_profile_options = options
         return True
 
     def addNode(self, node):
@@ -83,6 +85,12 @@ class MockPolyglot:
         if name is None:
             return ""
         return re.sub(r"[^A-Za-z0-9_ ]", "", str(name))
+
+    def db_getNodeDrivers(self, address):
+        return []
+
+    def send(self, message, topic='status'):
+        return None
 
 
 class MockNodeInstance:

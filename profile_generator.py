@@ -83,7 +83,7 @@ def build_device_nodedef(device, temp_unit='F'):
         drivers = [
             {'driver': 'ST', 'value': 99, 'uom': 25, 'name': 'Status'},
             {'driver': 'CLIMD', 'value': 0, 'uom': 25, 'name': 'Thermostat Mode'},
-            {'driver': 'CLIFS', 'value': 0, 'uom': 25, 'name': 'Fan Operating State'},
+            {'driver': 'CLIFS', 'value': 0, 'uom': 25, 'name': 'Operating State'},
             {'driver': 'CLIFRS', 'value': 0, 'uom': 25, 'name': 'Fan Mode'},
             {'driver': 'CLISPC', 'value': 72, 'uom': t_uom, 'name': 'Cool Setpoint'},
             {'driver': 'CLISPH', 'value': 68, 'uom': t_uom, 'name': 'Heat Setpoint'},
@@ -199,19 +199,19 @@ def build_device_nodedef(device, temp_unit='F'):
 
 
 # IoX command metadata for cmds.accepts:
-#   command id -> (display name, native, parameter editor id or None, property id the UI seeds the value from)
+#   command id -> (display name, parameter display name or None, parameter editor id or None, property id the UI seeds the value from)
 COMMAND_DEFS = {
-    'QUERY':     ('Update', 'true', None, None),
-    'DON':       ('On', 'true', None, None),
-    'DOF':       ('Off', 'true', None, None),
-    'SETLVL':    ('Set On Level', 'false', 'OL', 'OL'),
-    'SETHUE':    ('Set Hue', 'false', 'ZCLHUE', 'GV1'),
-    'SETSAT':    ('Set Saturation', 'false', 'ZCLSAT', 'GV2'),
-    'SETKELVIN': ('Set Color Temperature', 'false', 'KELVIN', 'GV0'),
-    'SETMODE':   ('Set Mode', 'false', 'SETCLIMD', 'CLIMD'),
-    'SETFAN':    ('Set Fan Mode', 'false', 'CLIFRS', 'CLIFRS'),
-    'SETCOOL':   ('Set Cool Setpoint', 'false', 'TSTATTEMP', 'CLISPC'),
-    'SETHEAT':   ('Set Heat Setpoint', 'false', 'TSTATTEMP', 'CLISPH'),
+    'QUERY':     ('Update', None, None, None),
+    'DON':       ('On', None, None, None),
+    'DOF':       ('Off', None, None, None),
+    'SETLVL':    ('Set On Level', 'On Level', 'OL', 'OL'),
+    'SETHUE':    ('Set Hue', 'Hue', 'ZCLHUE', 'GV1'),
+    'SETSAT':    ('Set Saturation', 'Saturation', 'ZCLSAT', 'GV2'),
+    'SETKELVIN': ('Set Color Temperature', 'Color Temperature', 'KELVIN', 'GV0'),
+    'SETMODE':   ('Set Mode', 'Mode', 'SETCLIMD', 'CLIMD'),
+    'SETFAN':    ('Set Fan Mode', 'Fan Mode', 'CLIFRS', 'CLIFRS'),
+    'SETCOOL':   ('Set Cool Setpoint', 'Cool Setpoint', 'TSTATTEMP', 'CLISPC'),
+    'SETHEAT':   ('Set Heat Setpoint', 'Heat Setpoint', 'TSTATTEMP', 'CLISPH'),
 }
 
 # Feature token (from build_device_nodedef's generated id) -> label used in the nodedef display name
@@ -232,14 +232,36 @@ def _nodedef_display_name(nodedef_id):
     return 'Hubitat ' + ' / '.join(FEATURE_LABELS.get(t, t.title()) for t in tokens)
 
 
+def _nodedef_icon(nodedef_id):
+    """Maps a nodedef id to a valid IoX icon name."""
+    if nodedef_id == 'controller':
+        return 'GenericCtl'
+    if nodedef_id == 'THERMOSTAT':
+        return 'Thermostat'
+    if nodedef_id == 'AIRTHINGS':
+        return 'Weather'
+    tokens = set(nodedef_id.split('_'))
+    if 'LCK' in tokens:
+        return 'DoorLock'
+    if 'SW' in tokens or 'LVL' in tokens:
+        return 'Switch'
+    if 'MOT' in tokens:
+        return 'MotionSensor'
+    if 'TMP' in tokens:
+        return 'TempSensor'
+    if 'PWR' in tokens or 'ENG' in tokens:
+        return 'EnergyMonitor'
+    return 'GenericCtl'
+
+
 def _build_accepts(commands, driver_ids):
     """cmds.accepts entries for every command id in `commands` (the generator's IoX-name -> Hubitat-command map)."""
     accepts = []
     for cmd_id in commands:
-        name, native, editor, init = COMMAND_DEFS.get(cmd_id, (cmd_id, 'false', None, None))
-        entry = {"id": cmd_id, "name": name, "native": native}
+        name, param_name, editor, init = COMMAND_DEFS.get(cmd_id, (cmd_id, None, None, None))
+        entry = {"id": cmd_id, "name": name}
         if editor:
-            param = {"id": "", "editor": editor, "optional": False}
+            param = {"id": "", "name": param_name or name, "editor": editor}
             if init in driver_ids:
                 param["init"] = init
             entry["parameters"] = [param]
@@ -252,9 +274,8 @@ def generate_profile(devices, temp_unit='F'):
     Transforms a list of Hubitat devices into a Dynamic Profiles *wire-shape* document, the shape
     udi_interface's updateJsonProfile() validates and sends to PG3x:
     {
-        "profile_version": "1.0.0",
         "editors":  [ {"id": ..., "ranges": [ {"uom": "25", "subset": "0,1", "names": {...}} ]} ],
-        "nodedefs": [ {"id": ..., "name": ..., "properties": [ {"id", "name", "editor"} ],
+        "nodedefs": [ {"id": ..., "name": ..., "icon": ..., "properties": [ {"id", "name", "editor"} ],
                        "cmds": {"sends": [], "accepts": [ ... ]}, "links": {"ctl": [], "rsp": []}} ],
         "linkdefs": []
     }
@@ -262,13 +283,15 @@ def generate_profile(devices, temp_unit='F'):
     base = load_base_profile()
     profile_data = {
         "editors": list(base.get("editors", [])),
-        "nodedefs": []
+        "nodedefs": [],
+        "linkdefs": list(base.get("linkdefs", [])),
     }
 
     # Controller definition is always included. Its id must equal Controller.id in udi-hubitat.py.
     profile_data["nodedefs"].append({
         "id": "controller",
         "name": "Hubitat Elevation",
+        "icon": _nodedef_icon("controller"),
         "properties": [
             # Controller.drivers reports ST with uom 2, so use the editor that has a uom-2 range.
             {"id": "ST", "name": "NodeServer Online", "editor": "TRUEFALSE"}
@@ -276,9 +299,9 @@ def generate_profile(devices, temp_unit='F'):
         "cmds": {
             "sends": [],
             "accepts": [
-                {"id": "DISCOVER", "name": "Re-Discover", "native": "false"},
-                {"id": "UPDATEPROFILE", "name": "Update Profile", "native": "false"},
-                {"id": "REMOVENOTICESALL", "name": "Remove Notices", "native": "false"}
+                {"id": "DISCOVER", "name": "Re-Discover"},
+                {"id": "UPDATEPROFILE", "name": "Update Profile"},
+                {"id": "REMOVENOTICESALL", "name": "Remove Notices"}
             ]
         },
         "links": {"ctl": [], "rsp": []}
@@ -303,6 +326,7 @@ def generate_profile(devices, temp_unit='F'):
         profile_data["nodedefs"].append({
             "id": nodedef_id,
             "name": _nodedef_display_name(nodedef_id),
+            "icon": _nodedef_icon(nodedef_id),
             "properties": properties,
             "cmds": {"sends": [], "accepts": _build_accepts(commands, {d['driver'] for d in drivers})},
             "links": {"ctl": [], "rsp": []}
@@ -345,7 +369,9 @@ def _resolve_editor_for_driver(driver, uom):
         return 'REMOTEBTN'
     if driver == 'CLIMD':
         return 'CLIMD'
-    if driver in ('CLIFS', 'CLIFRS'):
+    if driver == 'CLIFS':
+        return 'CLIFS'
+    if driver == 'CLIFRS':
         return 'CLIFRS'
     if driver in ('CLISPC', 'CLISPH'):
         return 'TSTATTEMP'

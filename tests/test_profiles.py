@@ -28,7 +28,7 @@ class TestDynamicProfiles(unittest.TestCase):
         code_version = getattr(udi_mod, 'version', None)
 
         self.assertEqual(root_version, code_version, "version.txt and udi-hubitat.py version must match")
-        self.assertEqual(root_version, '0.2.0')
+        self.assertEqual(root_version, '0.2.1')
 
     def test_base_profile_json_validity(self):
         self.assertTrue(os.path.exists(self.base_profile_path), "data/base_profile.json must exist")
@@ -122,7 +122,8 @@ class TestDynamicProfiles(unittest.TestCase):
 
         profile = profile_generator.generate_profile(devices)
         for nodedef_id in [n["id"] for n in profile["nodedefs"]]:
-            self.assertTrue(nodedef_id.isupper(), f"NodeDef ID {nodedef_id} must be uppercase")
+            if nodedef_id != 'controller':
+                self.assertTrue(nodedef_id.isupper(), f"NodeDef ID {nodedef_id} must be uppercase")
             self.assertLessEqual(len(nodedef_id), 14, f"NodeDef ID {nodedef_id} exceeds 14 chars")
             self.assertNotIn(" ", nodedef_id, f"NodeDef ID {nodedef_id} must not contain spaces")
 
