@@ -28,7 +28,7 @@ class TestDynamicProfiles(unittest.TestCase):
         code_version = getattr(udi_mod, 'version', None)
 
         self.assertEqual(root_version, code_version, "version.txt and udi-hubitat.py version must match")
-        self.assertEqual(root_version, '0.2.1')
+        self.assertEqual(root_version, '0.2.2')
 
     def test_base_profile_json_validity(self):
         self.assertTrue(os.path.exists(self.base_profile_path), "data/base_profile.json must exist")
