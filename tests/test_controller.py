@@ -32,6 +32,7 @@ class TestController(unittest.TestCase):
         self.assertEqual(self.ctrl.drivers[0]['name'], 'NodeServer Online')
         self.assertEqual(self.ctrl.drivers[0]['driver'], 'ST')
         self.assertEqual(self.ctrl.drivers[0]['uom'], 2)
+        self.assertIn('RMVNOTICES', Controller.commands)
 
     def test_custom_params_handler_default_maker_uri_sets_notice(self):
         default_uri = 'http://<IP_ADDRESS>/apps/api/<APP_ID>/devices/all?access_token=<TOKEN>'

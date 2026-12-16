@@ -6,7 +6,11 @@
       "ranges": [
         {
           "uom": "2",
-          "subset": "0,1"
+          "subset": "0,1",
+          "names": {
+            "0": "False",
+            "1": "True"
+          }
         },
         {
           "uom": "25",
@@ -25,7 +29,12 @@
       "ranges": [
         {
           "uom": "78",
-          "subset": "0,100,101"
+          "subset": "0,100,101",
+          "names": {
+            "0": "Off",
+            "100": "On",
+            "101": "Unknown"
+          }
         }
       ]
     },
@@ -34,7 +43,11 @@
       "ranges": [
         {
           "uom": "79",
-          "subset": "0,100"
+          "subset": "0,100",
+          "names": {
+            "0": "Open",
+            "100": "Closed"
+          }
         }
       ]
     },
@@ -139,7 +152,11 @@
       "ranges": [
         {
           "uom": "2",
-          "subset": "0,1"
+          "subset": "0,1",
+          "names": {
+            "0": "Clear",
+            "1": "Detected"
+          }
         }
       ]
     },
@@ -148,7 +165,11 @@
       "ranges": [
         {
           "uom": "2",
-          "subset": "0,1"
+          "subset": "0,1",
+          "names": {
+            "0": "Inactive",
+            "1": "Active"
+          }
         }
       ]
     },
@@ -159,7 +180,6 @@
           "uom": "1",
           "min": 0,
           "max": 1000,
-          "step": 1,
           "prec": 3
         }
       ]
@@ -171,7 +191,6 @@
           "uom": "73",
           "min": 0,
           "max": 10000,
-          "step": 1,
           "prec": 1
         }
       ]
@@ -183,7 +202,6 @@
           "uom": "72",
           "min": 0,
           "max": 500,
-          "step": 1,
           "prec": 1
         }
       ]
@@ -195,7 +213,6 @@
           "uom": "33",
           "min": 0,
           "max": 100000,
-          "step": 1,
           "prec": 2
         }
       ]

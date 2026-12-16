@@ -180,12 +180,15 @@ class TestWireShape(unittest.TestCase):
         self.assertEqual(setcool['parameters'][0]['init'], 'CLISPC')
 
     def test_uom25_ranges_have_complete_names_and_no_float_step(self):
-        for ed in self.profile['editors']:
+        base_editors = profile_generator.load_base_profile()['editors']
+        for ed in list(self.profile['editors']) + list(base_editors):
             for r in ed['ranges']:
                 if 'step' in r:
                     self.assertNotIsInstance(r['step'], float, f"{ed['id']} has float step {r['step']}")
-                if r['uom'] == '25':
-                    self.assertIn('names', r, f"{ed['id']} uom 25 range missing names")
+                if r.get('prec', 0) > 0:
+                    self.assertNotIn('step', r, f"{ed['id']} with prec > 0 must not include step")
+                if 'subset' in r:
+                    self.assertIn('names', r, f"{ed['id']} subset range missing names")
                     subset_vals = set()
                     for part in r.get('subset', '').split(','):
                         if '-' in part:
@@ -199,14 +202,34 @@ class TestWireShape(unittest.TestCase):
                     )
 
     def test_nodedefs_have_icons_and_clean_commands(self):
+        for ed in self.profile['editors']:
+            self.assertLessEqual(len(ed['id']), 14, f"Editor ID {ed['id']} exceeds 14 chars")
         for nd in self.profile['nodedefs']:
+            self.assertLessEqual(len(nd['id']), 14, f"NodeDef ID {nd['id']} exceeds 14 chars")
             self.assertIsInstance(nd.get('icon'), str)
             self.assertTrue(nd['icon'], f"{nd['id']} missing icon")
             for a in nd['cmds']['accepts']:
+                self.assertLessEqual(len(a['id']), 14, f"Command ID {nd['id']}.{a['id']} exceeds 14 chars")
                 self.assertNotIn('native', a, f"{nd['id']}.{a['id']} must not include native")
                 for param in a.get('parameters', []):
                     self.assertNotIn('optional', param, f"{nd['id']}.{a['id']} must not include optional")
-                    self.assertTrue(param.get('name'), f"{nd['id']}.{a['id']} parameter missing name")
+                    if param.get('id') == '':
+                        self.assertNotIn('name', param, f"{nd['id']}.{a['id']} unnamed parameter must not include name")
+
+    def test_delete_section_and_editor_pruning(self):
+        self.assertEqual(
+            self.profile.get('delete'),
+            {'editors': ['*'], 'nodedefs': ['*'], 'linkdefs': ['*']}
+        )
+        referenced = set()
+        for nd in self.profile['nodedefs']:
+            for prop in nd.get('properties', []):
+                referenced.add(prop['editor'])
+            for cmd in nd.get('cmds', {}).get('accepts', []):
+                for param in cmd.get('parameters', []):
+                    referenced.add(param['editor'])
+        editor_ids = {ed['id'] for ed in self.profile['editors']}
+        self.assertEqual(editor_ids, referenced)
 
     def test_thermostat_editors_match_event_mappings(self):
         tstat = next(n for n in self.profile['nodedefs'] if n['id'] == 'THERMOSTAT')
